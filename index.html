@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MC Mob Forge — Generador de Add-ons Bedrock</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=VT323&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ══════════════════════════════════════════════
+       TOKENS
+       ══════════════════════════════════════════════ */
+    :root {
+      --bg-void:     #0a0a0f;
+      --bg-surface:  #12121e;
+      --bg-card:     #1a1a2e;
+      --bg-input:    #0f0f1a;
+      --border:      #2a2a4a;
+
+      --green:       #4ade80;
+      --green2:      #22c55e;
+      --purple:      #7c3aed;
+      --purple2:     #a855f7;
+
+      --txt:         #e2e8f0;
+      --txt2:        #94a3b8;
+      --txt3:        #475569;
+
+      --pixel:  'VT323', monospace;
+      --body:   'Inter', sans-serif;
+
+      --r-sm: 4px;
+      --r-md: 10px;
+      --r-lg: 16px;
+      --r-xl: 22px;
+      --t: 0.22s ease;
+    }
+
+    /* ══════════════════════════════════════════════
+       RESET
+       ══════════════════════════════════════════════ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg-void);
+      color: var(--txt);
+      font-family: var(--body);
+      font-size: 15px;
+      line-height: 1.6;
+      min-height: 100vh;
+      background-image: repeating-linear-gradient(
+        0deg, transparent, transparent 2px,
+        rgba(74,222,128,.013) 2px, rgba(74,222,128,.013) 4px
+      );
+    }
+
+    /* ══════════════════════════════════════════════
+       PANTALLAS (navegación entre vistas)
+       ══════════════════════════════════════════════ */
+    .screen {
+      display: none;
+      opacity: 0;
+      transform: translateY(16px);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    .screen.active {
+      display: block;
+      opacity: 1;
+      transform: translateY(0);
+    }
+    /* forzar reflow para la animación */
+    .screen.entering {
+      display: block;
+      opacity: 0;
+      transform: translateY(16px);
+    }
+
+    /* ══════════════════════════════════════════════
+       HEADER COMPARTIDO
+       ══════════════════════════════════════════════ */
+    .site-header {
+      text-align: center;
+      padding: 52px 24px 36px;
+      position: relative;
+      overflow: hidden;
+    }
+    .site-header::before {
+      content: '';
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%,-50%);
+      width: 600px; height: 260px;
+      background: radial-gradient(ellipse, rgba(124,58,237,.2) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .header-eyebrow {
+      font-size: 11px; font-weight: 600;
+      letter-spacing: .25em; text-transform: uppercase;
+      color: var(--green); margin-bottom: 10px;
+    }
+    .header-title {
+      font-family: var(--pixel);
+      font-size: clamp(3rem, 8vw, 5.5rem);
+      line-height: 1;
+      background: linear-gradient(135deg, var(--green) 0%, var(--purple2) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 14px;
+    }
+    .header-sub {
+      font-size: 14px; color: var(--txt2);
+      max-width: 460px; margin: 0 auto;
+    }
+
+    /* ══════════════════════════════════════════════
+       PANTALLA 0 — SELECTOR DE MODO
+       ══════════════════════════════════════════════ */
+    .mode-select {
+      display: flex;
+      gap: 28px;
+      justify-content: center;
+      align-items: stretch;
+      flex-wrap: wrap;
+      padding: 12px 24px 80px;
+      max-width: 700px;
+      margin: 0 auto;
+    }
+
+    /* Tarjeta de modo — imita el estilo de la imagen de referencia */
+    .mode-card {
+      flex: 1;
+      min-width: 220px;
+      max-width: 280px;
+      background: var(--bg-card);
+      border: 2px solid var(--border);
+      border-radius: var(--r-xl);
+      padding: 36px 28px 32px;
+      text-align: center;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: transform var(--t), box-shadow var(--t), border-color var(--t);
+      user-select: none;
+    }
+
+    /* Gradiente sutil de fondo al hover */
+    .mode-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+      border-radius: inherit;
+    }
+    .mode-card.mode-code::before {
+      background: linear-gradient(160deg, rgba(124,58,237,.12), rgba(168,85,247,.06));
+    }
+    .mode-card.mode-simple::before {
+      background: linear-gradient(160deg, rgba(74,222,128,.12), rgba(34,197,94,.06));
+    }
+
+    .mode-card:hover {
+      transform: translateY(-6px);
+      border-color: transparent;
+    }
+    .mode-card.mode-code:hover  { box-shadow: 0 16px 48px rgba(124,58,237,.35); border-color: var(--purple2); }
+    .mode-card.mode-simple:hover { box-shadow: 0 16px 48px rgba(74,222,128,.30); border-color: var(--green); }
+    .mode-card:hover::before { opacity: 1; }
+
+    /* Ícono de la tarjeta — cuadrado redondeado estilo la imagen */
+    .mode-icon-wrap {
+      width: 90px; height: 90px;
+      border-radius: 20px;
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 22px;
+      font-size: 2.6rem;
+      position: relative;
+      z-index: 1;
+      transition: transform var(--t);
+    }
+    .mode-card:hover .mode-icon-wrap { transform: scale(1.08); }
+
+    .mode-card.mode-code .mode-icon-wrap {
+      background: linear-gradient(135deg, #5b3fa0, #7c3aed);
+      box-shadow: 0 6px 24px rgba(124,58,237,.4);
+    }
+    .mode-card.mode-simple .mode-icon-wrap {
+      background: linear-gradient(135deg, #22c55e, #4ade80);
+      box-shadow: 0 6px 24px rgba(74,222,128,.4);
+    }
+
+    /* Texto del código </>  dentro del ícono */
+    .icon-code-text {
+      font-family: var(--pixel);
+      font-size: 1.9rem;
+      color: #f87171; /* rojo como en la imagen */
+      line-height: 1;
+    }
+
+    /* Bloque de cesped / dirt — ícono modo Simple */
+    .icon-grass {
+      width: 52px; height: 52px;
+      border-radius: 6px;
+      overflow: hidden;
+      position: relative;
+    }
+    .icon-grass-top {
+      height: 14px;
+      background: linear-gradient(180deg, #5edb3f 0%, #3dbb25 100%);
+    }
+    .icon-grass-dirt {
+      height: 38px;
+      background: #8B5E3C;
+      position: relative;
+    }
+    /* manchas del dirt */
+    .icon-grass-dirt::before,
+    .icon-grass-dirt::after {
+      content: '';
+      position: absolute;
+      background: #7a5030;
+      border-radius: 2px;
+    }
+    .icon-grass-dirt::before { width:8px; height:8px; top:8px; left:10px; }
+    .icon-grass-dirt::after  { width:6px; height:6px; top:18px; left:28px; }
+
+    .mode-name {
+      font-family: var(--pixel);
+      font-size: 2rem;
+      color: var(--txt);
+      margin-bottom: 10px;
+      position: relative; z-index: 1;
+    }
+    .mode-desc {
+      font-size: 13px;
+      color: var(--txt2);
+      line-height: 1.55;
+      position: relative; z-index: 1;
+    }
+
+    .mode-badge {
+      display: inline-block;
+      margin-top: 18px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 11px; font-weight: 600;
+      letter-spacing: .08em; text-transform: uppercase;
+      position: relative; z-index: 1;
+    }
+    .mode-card.mode-code  .mode-badge { background: rgba(124,58,237,.25); color: var(--purple2); }
+    .mode-card.mode-simple .mode-badge { background: rgba(74,222,128,.2); color: var(--green); }
+
+    /* ══════════════════════════════════════════════
+       BOTÓN VOLVER
+       ══════════════════════════════════════════════ */
+    .btn-back {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--txt2);
+      font-family: var(--body); font-size: 13px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      cursor: pointer;
+      margin: 0 24px 8px;
+      transition: border-color var(--t), color var(--t);
+    }
+    .btn-back:hover { border-color: var(--txt2); color: var(--txt); }
+
+    /* ══════════════════════════════════════════════
+       CONTENEDOR DE FORMULARIOS
+       ══════════════════════════════════════════════ */
+    .forge-container {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 0 20px 80px;
+    }
+
+    /* ══════════════════════════════════════════════
+       CARDS
+       ══════════════════════════════════════════════ */
+    .forge-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--green);
+      border-radius: var(--r-lg);
+      padding: 28px;
+      margin-bottom: 20px;
+      transition: border-color var(--t), box-shadow var(--t);
+    }
+    .forge-card:hover {
+      border-left-color: var(--purple2);
+      box-shadow: 0 0 24px rgba(124,58,237,.12);
+    }
+    .card-title {
+      font-family: var(--pixel); font-size: 1.5rem;
+      color: var(--green); margin-bottom: 6px; letter-spacing: .05em;
+    }
+    .card-desc {
+      font-size: 12px; color: var(--txt3); margin-bottom: 22px;
+    }
+
+    /* ══════════════════════════════════════════════
+       GRID DE CAMPOS
+       ══════════════════════════════════════════════ */
+    .fields-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .fields-grid .field-full { grid-column: 1 / -1; }
+    @media (max-width: 540px) {
+      .fields-grid { grid-template-columns: 1fr; }
+      .fields-grid .field-full { grid-column: 1; }
+    }
+
+    .field-group { display: flex; flex-direction: column; gap: 6px; }
+
+    label {
+      font-size: 11px; font-weight: 600;
+      letter-spacing: .1em; text-transform: uppercase;
+      color: var(--txt2);
+    }
+    label .hint {
+      font-weight: 400; text-transform: none;
+      letter-spacing: 0; color: var(--txt3); margin-left: 6px;
+    }
+
+    input[type="text"],
+    input[type="number"] {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--r-sm);
+      color: var(--txt); font-family: var(--body); font-size: 14px;
+      padding: 10px 14px; width: 100%; outline: none;
+      transition: border-color var(--t), box-shadow var(--t);
+    }
+    input[type="text"]::placeholder,
+    input[type="number"]::placeholder { color: var(--txt3); }
+    input[type="text"]:focus,
+    input[type="number"]:focus {
+      border-color: var(--green);
+      box-shadow: 0 0 0 3px rgba(74,222,128,.12);
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; }
+    input[type="number"] { -moz-appearance: textfield; }
+
+    /* ══════════════════════════════════════════════
+       CHECKBOX
+       ══════════════════════════════════════════════ */
+    .checkbox-row {
+      display: flex; align-items: center; gap: 12px;
+      cursor: pointer; padding: 10px 14px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--r-sm);
+      transition: border-color var(--t);
+      user-select: none;
+    }
+    .checkbox-row:hover { border-color: var(--green); }
+    .checkbox-row input[type="checkbox"] { display: none; }
+    .checkbox-box {
+      width: 18px; height: 18px;
+      border: 2px solid var(--border);
+      border-radius: 3px; background: var(--bg-card);
+      flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+      transition: background var(--t), border-color var(--t); font-size: 12px;
+    }
+    .checkbox-row input[type="checkbox"]:checked ~ .checkbox-box {
+      background: var(--green); border-color: var(--green); color: #000;
+    }
+    .checkbox-label { font-size: 13px; color: var(--txt); }
+
+    /* ══════════════════════════════════════════════
+       FILE UPLOAD
+       ══════════════════════════════════════════════ */
+    .file-upload-area {
+      border: 2px dashed var(--border);
+      border-radius: var(--r-md);
+      padding: 24px 20px; text-align: center;
+      cursor: pointer; position: relative;
+      transition: border-color var(--t), background var(--t);
+    }
+    .file-upload-area:hover, .file-upload-area.drag-over {
+      border-color: var(--green);
+      background: rgba(74,222,128,.04);
+    }
+    .file-upload-area.file-loaded { border-color: var(--green2); border-style: solid; }
+    .file-upload-area input[type="file"] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+    .upload-icon { font-size: 2rem; margin-bottom: 8px; }
+    .upload-title { font-size: 13px; font-weight: 600; color: var(--txt); margin-bottom: 4px; }
+    .upload-hint  { font-size: 11px; color: var(--txt3); }
+    .upload-filename { margin-top: 10px; font-size: 12px; color: var(--green); font-weight: 500; word-break: break-all; }
+
+    .files-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+    }
+    @media (max-width: 480px) { .files-grid { grid-template-columns: 1fr; } }
+
+    /* ══════════════════════════════════════════════
+       BOTÓN PRINCIPAL
+       ══════════════════════════════════════════════ */
+    .btn-generate {
+      width: 100%; padding: 18px 32px;
+      font-family: var(--pixel); font-size: 1.6rem; letter-spacing: .08em;
+      color: #fff;
+      background: linear-gradient(135deg, var(--green) 0%, var(--green2) 100%);
+      border: none; border-radius: var(--r-md);
+      cursor: pointer; position: relative; overflow: hidden;
+      transition: transform var(--t), box-shadow var(--t), filter var(--t);
+    }
+    .btn-generate::before {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(135deg, var(--purple2), var(--purple));
+      opacity: 0; transition: opacity 0.3s ease;
+    }
+    .btn-generate:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 32px rgba(74,222,128,.35);
+      filter: brightness(1.08);
+    }
+    .btn-generate:hover::before { opacity: 1; }
+    .btn-generate:active { transform: translateY(0); }
+    .btn-generate span { position: relative; z-index: 1; color: #fff; }
+    .btn-generate:disabled { opacity: .4; cursor: not-allowed; transform: none; box-shadow: none; }
+
+    /* ══════════════════════════════════════════════
+       MODO SIMPLE — WIZARD DE PASOS
+       ══════════════════════════════════════════════ */
+
+    /* Barra de progreso */
+    .wizard-progress {
+      display: flex; align-items: center; justify-content: center;
+      gap: 0; margin-bottom: 36px;
+    }
+    .wizard-step-dot {
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+    }
+    .step-circle {
+      width: 36px; height: 36px; border-radius: 50%;
+      border: 2px solid var(--border);
+      background: var(--bg-card);
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--pixel); font-size: 1.1rem; color: var(--txt3);
+      transition: background var(--t), border-color var(--t), color var(--t);
+      position: relative; z-index: 1;
+    }
+    .step-circle.done   { background: var(--green2); border-color: var(--green2); color: #000; }
+    .step-circle.active { background: var(--green); border-color: var(--green); color: #000; box-shadow: 0 0 0 4px rgba(74,222,128,.2); }
+    .step-label {
+      font-size: 10px; font-weight: 600; letter-spacing: .07em;
+      text-transform: uppercase; color: var(--txt3);
+      transition: color var(--t);
+    }
+    .step-circle.active + .step-label,
+    .step-circle.done + .step-label { color: var(--txt2); }
+
+    /* Línea conectora entre puntos */
+    .wizard-line {
+      flex: 1; height: 2px;
+      background: var(--border);
+      max-width: 60px; margin: 0 4px;
+      margin-bottom: 22px; /* compensar la label */
+      border-radius: 2px;
+      transition: background 0.4s ease;
+    }
+    .wizard-line.done { background: var(--green2); }
+
+    /* Contenedor de cada paso */
+    .wizard-pane {
+      display: none;
+    }
+    .wizard-pane.active { display: block; }
+
+    /* Pregunta grande en modo simple */
+    .simple-question {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+    .simple-question .q-emoji {
+      font-size: 3rem; display: block; margin-bottom: 12px;
+    }
+    .simple-question h3 {
+      font-family: var(--pixel); font-size: 1.8rem;
+      color: var(--txt); margin-bottom: 6px;
+    }
+    .simple-question p {
+      font-size: 13px; color: var(--txt2); max-width: 380px; margin: 0 auto;
+    }
+
+    /* Input grande para modo simple */
+    .simple-input-wrap { margin-bottom: 20px; }
+    .simple-input-wrap input[type="text"],
+    .simple-input-wrap input[type="number"] {
+      font-size: 16px; padding: 14px 18px; border-radius: var(--r-md);
+      text-align: center;
+    }
+
+    /* Selector de preset (vida/velocidad) con botones */
+    .preset-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+      margin-bottom: 20px;
+    }
+    .preset-btn {
+      background: var(--bg-input);
+      border: 2px solid var(--border);
+      border-radius: var(--r-md);
+      padding: 16px 10px; text-align: center;
+      cursor: pointer; transition: border-color var(--t), background var(--t);
+      color: var(--txt);
+    }
+    .preset-btn:hover { border-color: var(--green); background: rgba(74,222,128,.06); }
+    .preset-btn.selected { border-color: var(--green); background: rgba(74,222,128,.12); }
+    .preset-btn .preset-emoji { font-size: 1.8rem; display: block; margin-bottom: 6px; }
+    .preset-btn .preset-name  { font-size: 12px; font-weight: 600; color: var(--txt); }
+    .preset-btn .preset-val   { font-size: 11px; color: var(--txt3); margin-top: 2px; }
+
+    /* Toggle inmunidad al fuego (modo simple, grande) */
+    .fire-toggle-wrap {
+      display: flex; align-items: center; justify-content: center;
+      gap: 20px; margin: 8px 0 24px;
+    }
+    .fire-toggle-label { font-size: 14px; color: var(--txt2); }
+    .fire-toggle-label.active { color: var(--txt); font-weight: 600; }
+
+    .toggle-switch {
+      position: relative; width: 52px; height: 28px; cursor: pointer;
+    }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; }
+    .toggle-track {
+      position: absolute; inset: 0;
+      background: var(--bg-input); border: 2px solid var(--border);
+      border-radius: 999px; transition: background var(--t), border-color var(--t);
+    }
+    .toggle-track::after {
+      content: ''; position: absolute;
+      left: 3px; top: 50%; transform: translateY(-50%);
+      width: 18px; height: 18px; border-radius: 50%;
+      background: var(--txt3); transition: left var(--t), background var(--t);
+    }
+    .toggle-switch input:checked ~ .toggle-track {
+      background: rgba(74,222,128,.2); border-color: var(--green);
+    }
+    .toggle-switch input:checked ~ .toggle-track::after {
+      left: 27px; background: var(--green);
+    }
+
+    /* Navegación wizard */
+    .wizard-nav {
+      display: flex; gap: 12px; margin-top: 8px;
+    }
+    .btn-wizard-next {
+      flex: 1; padding: 14px;
+      font-family: var(--pixel); font-size: 1.3rem;
+      color: #000; background: linear-gradient(135deg, var(--green), var(--green2));
+      border: none; border-radius: var(--r-md);
+      cursor: pointer; transition: transform var(--t), box-shadow var(--t);
+    }
+    .btn-wizard-next:hover { transform: translateY(-2px); box-shadow: 0 6px 24px rgba(74,222,128,.3); }
+    .btn-wizard-prev {
+      padding: 14px 20px;
+      font-family: var(--body); font-size: 13px;
+      color: var(--txt2); background: none;
+      border: 1px solid var(--border); border-radius: var(--r-md);
+      cursor: pointer; transition: border-color var(--t), color var(--t);
+    }
+    .btn-wizard-prev:hover { border-color: var(--txt2); color: var(--txt); }
+
+    /* Resumen final (paso 4 del wizard) */
+    .summary-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 24px;
+    }
+    @media (max-width: 480px) { .summary-grid { grid-template-columns: 1fr; } }
+
+    .summary-item {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--r-md);
+      padding: 14px 16px;
+    }
+    .summary-item .s-label {
+      font-size: 10px; font-weight: 600; letter-spacing: .1em;
+      text-transform: uppercase; color: var(--txt3); margin-bottom: 4px;
+    }
+    .summary-item .s-val {
+      font-size: 14px; color: var(--txt); font-weight: 500; word-break: break-all;
+    }
+    .summary-item.s-full { grid-column: 1 / -1; }
+
+    /* ══════════════════════════════════════════════
+       STATUS MESSAGE
+       ══════════════════════════════════════════════ */
+    .status-msg {
+      margin-top: 16px; padding: 14px 18px;
+      border-radius: var(--r-md);
+      font-size: 13px; font-weight: 500;
+      display: none; align-items: center; gap: 10px;
+    }
+    .status-msg.show  { display: flex; }
+    .status-msg.success { background: rgba(74,222,128,.1); border: 1px solid var(--green2); color: var(--green); }
+    .status-msg.error   { background: rgba(239,68,68,.1);  border: 1px solid #ef4444; color: #f87171; }
+    .status-msg.loading { background: rgba(124,58,237,.1); border: 1px solid var(--purple); color: var(--purple2); }
+
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid var(--purple2); border-top-color: transparent;
+      border-radius: 50%; animation: spin .7s linear infinite; flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ══════════════════════════════════════════════
+       FOOTER
+       ══════════════════════════════════════════════ */
+    .site-footer {
+      text-align: center; padding: 32px 24px;
+      font-size: 11px; color: var(--txt3);
+      border-top: 1px solid var(--border);
+    }
+    .site-footer a { color: var(--txt3); text-decoration: underline; text-underline-offset: 3px; }
+  </style>
+</head>
+<body>
+
+<!-- ████████████████████████████████████████████
+     PANTALLA 0 — SELECTOR DE MODO
+     ████████████████████████████████████████████ -->
+<div id="screen-home" class="screen active">
+
+  <header class="site-header">
+    <p class="header-eyebrow">Minecraft Bedrock Add-on Builder</p>
+    <h1 class="header-title">MC Mob Forge</h1>
+    <p class="header-sub">¿Cómo quieres crear tu criatura?</p>
+  </header>
+
+  <div class="mode-select">
+
+    <!-- Tarjeta CÓDIGO -->
+    <div class="mode-card mode-code" id="btn-mode-code" role="button" tabindex="0" aria-label="Modo Código">
+      <div class="mode-icon-wrap">
+        <span class="icon-code-text">&lt;/&gt;</span>
+      </div>
+      <p class="mode-name">Codigo</p>
+      <p class="mode-desc">
+        Acceso completo a todos los parámetros. Sube tu modelo de Blockbench y textura, configura todo a detalle.
+      </p>
+      <span class="mode-badge">Avanzado</span>
+    </div>
+
+    <!-- Tarjeta SIMPLE -->
+    <div class="mode-card mode-simple" id="btn-mode-simple" role="button" tabindex="0" aria-label="Modo Simple">
+      <div class="mode-icon-wrap">
+        <div class="icon-grass">
+          <div class="icon-grass-top"></div>
+          <div class="icon-grass-dirt"></div>
+        </div>
+      </div>
+      <p class="mode-name">Simple</p>
+      <p class="mode-desc">
+        Un asistente paso a paso para todos. Solo elige el nombre, sube tus archivos y descarga.
+      </p>
+      <span class="mode-badge">Fácil</span>
+    </div>
+
+  </div>
+</div>
+
+
+<!-- ████████████████████████████████████████████
+     PANTALLA 1 — MODO CÓDIGO (formulario completo)
+     ████████████████████████████████████████████ -->
+<div id="screen-code" class="screen">
+
+  <header class="site-header">
+    <p class="header-eyebrow">Modo Código — Control Total</p>
+    <h1 class="header-title">MC Mob Forge</h1>
+    <p class="header-sub">Configura cada parámetro de tu criatura y descarga el <code>.mcaddon</code> listo.</p>
+  </header>
+
+  <button class="btn-back" id="back-from-code">← Volver al inicio</button>
+
+  <main class="forge-container">
+    <form id="mob-form-code" novalidate>
+
+      <!-- Identidad -->
+      <div class="forge-card">
+        <h2 class="card-title">⚔ Identidad del Mob</h2>
+        <p class="card-desc">Nombre e identificador únicos que usará Minecraft para registrar la entidad.</p>
+        <div class="fields-grid">
+          <div class="field-group field-full">
+            <label for="c-mob-name">Nombre del Mob <span class="hint">visible en el juego</span></label>
+            <input type="text" id="c-mob-name" placeholder="Ej: Monstruo de las Sombras" required autocomplete="off" />
+          </div>
+          <div class="field-group field-full">
+            <label for="c-mob-id">Identificador <span class="hint">formato namespace:nombre</span></label>
+            <input type="text" id="c-mob-id" placeholder="Ej: custom:monstruo_sombras" required autocomplete="off" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Atributos -->
+      <div class="forge-card">
+        <h2 class="card-title">🛡 Atributos</h2>
+        <p class="card-desc">Estadísticas base de la criatura.</p>
+        <div class="fields-grid">
+          <div class="field-group">
+            <label for="c-health">Puntos de vida <span class="hint">HP</span></label>
+            <input type="number" id="c-health" placeholder="20" min="1" max="2048" value="20" required />
+          </div>
+          <div class="field-group">
+            <label for="c-speed">Velocidad <span class="hint">ej: 0.25</span></label>
+            <input type="number" id="c-speed" placeholder="0.25" min="0.01" max="10" step="0.01" value="0.25" required />
+          </div>
+          <div class="field-group field-full">
+            <label>Propiedades especiales</label>
+            <label class="checkbox-row">
+              <input type="checkbox" id="c-fire-immune" />
+              <span class="checkbox-box">✓</span>
+              <span class="checkbox-label">🔥 Inmune al fuego (Fire Immune)</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Archivos -->
+      <div class="forge-card">
+        <h2 class="card-title">📦 Archivos del Mob</h2>
+        <p class="card-desc">Sube el modelo de Blockbench exportado como <strong>Bedrock Geometry</strong> (<code>.geo.json</code>) y la textura (<code>.png</code>).</p>
+        <div class="files-grid">
+          <div class="field-group">
+            <label>Modelo de Blockbench</label>
+            <div class="file-upload-area" id="c-geo-drop">
+              <input type="file" id="c-geo-file" accept=".json,.geo.json" required />
+              <div class="upload-icon">🧊</div>
+              <p class="upload-title">Geometría .geo.json</p>
+              <p class="upload-hint">Haz clic o arrastra</p>
+              <p class="upload-filename" id="c-geo-name"></p>
+            </div>
+          </div>
+          <div class="field-group">
+            <label>Textura</label>
+            <div class="file-upload-area" id="c-tex-drop">
+              <input type="file" id="c-tex-file" accept=".png" required />
+              <div class="upload-icon">🎨</div>
+              <p class="upload-title">Textura .png</p>
+              <p class="upload-hint">Haz clic o arrastra</p>
+              <p class="upload-filename" id="c-tex-name"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button type="submit" class="btn-generate" id="c-btn-gen">
+        <span>⚡ Generar y Descargar .mcaddon</span>
+      </button>
+      <div id="c-status" class="status-msg" role="alert"></div>
+
+    </form>
+  </main>
+</div>
+
+
+<!-- ████████████████████████████████████████████
+     PANTALLA 2 — MODO SIMPLE (wizard)
+     ████████████████████████████████████████████ -->
+<div id="screen-simple" class="screen">
+
+  <header class="site-header">
+    <p class="header-eyebrow">Modo Simple — Paso a Paso</p>
+    <h1 class="header-title">MC Mob Forge</h1>
+    <p class="header-sub">¡Sin tecnicismos! Responde las preguntas y tu mob estará listo.</p>
+  </header>
+
+  <button class="btn-back" id="back-from-simple">← Volver al inicio</button>
+
+  <main class="forge-container">
+
+    <!-- Barra de progreso -->
+    <div class="wizard-progress">
+      <div class="wizard-step-dot">
+        <div class="step-circle active" id="dot-1">1</div>
+        <span class="step-label">Nombre</span>
+      </div>
+      <div class="wizard-line" id="line-1"></div>
+      <div class="wizard-step-dot">
+        <div class="step-circle" id="dot-2">2</div>
+        <span class="step-label">Fuerza</span>
+      </div>
+      <div class="wizard-line" id="line-2"></div>
+      <div class="wizard-step-dot">
+        <div class="step-circle" id="dot-3">3</div>
+        <span class="step-label">Archivos</span>
+      </div>
+      <div class="wizard-line" id="line-3"></div>
+      <div class="wizard-step-dot">
+        <div class="step-circle" id="dot-4">4</div>
+        <span class="step-label">Listo</span>
+      </div>
+    </div>
+
+    <!-- ── PASO 1: Nombre ── -->
+    <div class="wizard-pane active" id="wpane-1">
+      <div class="forge-card">
+        <div class="simple-question">
+          <span class="q-emoji">🦎</span>
+          <h3>¿Cómo se llamará tu criatura?</h3>
+          <p>Elige el nombre que verás en el juego.</p>
+        </div>
+        <div class="simple-input-wrap">
+          <input type="text" id="s-name" placeholder="Ej: Dragón de Cristal" autocomplete="off" />
+        </div>
+        <div class="wizard-nav">
+          <button type="button" class="btn-wizard-next" id="s-next-1">Siguiente →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── PASO 2: Fuerza / velocidad ── -->
+    <div class="wizard-pane" id="wpane-2">
+      <div class="forge-card">
+        <div class="simple-question">
+          <span class="q-emoji">⚔️</span>
+          <h3>¿Qué tan poderoso es?</h3>
+          <p>Elige un perfil de combate para tu criatura.</p>
+        </div>
+
+        <div class="preset-grid" id="s-preset-grid">
+          <button type="button" class="preset-btn" data-health="10" data-speed="0.18">
+            <span class="preset-emoji">🐛</span>
+            <span class="preset-name">Débil</span>
+            <span class="preset-val">10 HP · Lento</span>
+          </button>
+          <button type="button" class="preset-btn selected" data-health="20" data-speed="0.25">
+            <span class="preset-emoji">🐺</span>
+            <span class="preset-name">Normal</span>
+            <span class="preset-val">20 HP · Medio</span>
+          </button>
+          <button type="button" class="preset-btn" data-health="60" data-speed="0.35">
+            <span class="preset-emoji">🐉</span>
+            <span class="preset-name">Jefe</span>
+            <span class="preset-val">60 HP · Rápido</span>
+          </button>
+        </div>
+
+        <div class="simple-question" style="margin-bottom:12px; margin-top:4px;">
+          <p>¿Tu criatura sobrevive en la lava?</p>
+        </div>
+        <div class="fire-toggle-wrap">
+          <span class="fire-toggle-label" id="fire-off-label">No, normal</span>
+          <label class="toggle-switch">
+            <input type="checkbox" id="s-fire-toggle" />
+            <div class="toggle-track"></div>
+          </label>
+          <span class="fire-toggle-label" id="fire-on-label">🔥 Sí, inmune</span>
+        </div>
+
+        <div class="wizard-nav">
+          <button type="button" class="btn-wizard-prev" id="s-prev-2">← Atrás</button>
+          <button type="button" class="btn-wizard-next" id="s-next-2">Siguiente →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── PASO 3: Archivos ── -->
+    <div class="wizard-pane" id="wpane-3">
+      <div class="forge-card">
+        <div class="simple-question">
+          <span class="q-emoji">📁</span>
+          <h3>Sube los archivos de tu mob</h3>
+          <p>El modelo de Blockbench y la textura de la piel.</p>
+        </div>
+
+        <div class="files-grid" style="margin-bottom:20px;">
+          <div class="field-group">
+            <label>Modelo (.geo.json)</label>
+            <div class="file-upload-area" id="s-geo-drop">
+              <input type="file" id="s-geo-file" accept=".json,.geo.json" />
+              <div class="upload-icon">🧊</div>
+              <p class="upload-title">Geometría</p>
+              <p class="upload-hint">Exportado desde Blockbench</p>
+              <p class="upload-filename" id="s-geo-name"></p>
+            </div>
+          </div>
+          <div class="field-group">
+            <label>Textura (.png)</label>
+            <div class="file-upload-area" id="s-tex-drop">
+              <input type="file" id="s-tex-file" accept=".png" />
+              <div class="upload-icon">🎨</div>
+              <p class="upload-title">Textura PNG</p>
+              <p class="upload-hint">La piel de tu criatura</p>
+              <p class="upload-filename" id="s-tex-name"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="wizard-nav">
+          <button type="button" class="btn-wizard-prev" id="s-prev-3">← Atrás</button>
+          <button type="button" class="btn-wizard-next" id="s-next-3">Ver resumen →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── PASO 4: Resumen y descarga ── -->
+    <div class="wizard-pane" id="wpane-4">
+      <div class="forge-card">
+        <div class="simple-question">
+          <span class="q-emoji">🎉</span>
+          <h3>¡Tu mob está listo!</h3>
+          <p>Revisa el resumen y descarga tu add-on.</p>
+        </div>
+
+        <!-- Resumen dinámico (rellena el JS) -->
+        <div class="summary-grid" id="s-summary">
+          <div class="summary-item">
+            <div class="s-label">Nombre</div>
+            <div class="s-val" id="sum-name">—</div>
+          </div>
+          <div class="summary-item">
+            <div class="s-label">Identificador</div>
+            <div class="s-val" id="sum-id">—</div>
+          </div>
+          <div class="summary-item">
+            <div class="s-label">Vida</div>
+            <div class="s-val" id="sum-hp">—</div>
+          </div>
+          <div class="summary-item">
+            <div class="s-label">Velocidad</div>
+            <div class="s-val" id="sum-spd">—</div>
+          </div>
+          <div class="summary-item">
+            <div class="s-label">Inmune al fuego</div>
+            <div class="s-val" id="sum-fire">—</div>
+          </div>
+          <div class="summary-item">
+            <div class="s-label">Modelo</div>
+            <div class="s-val" id="sum-geo">—</div>
+          </div>
+          <div class="summary-item s-full">
+            <div class="s-label">Textura</div>
+            <div class="s-val" id="sum-tex">—</div>
+          </div>
+        </div>
+
+        <div class="wizard-nav">
+          <button type="button" class="btn-wizard-prev" id="s-prev-4">← Editar</button>
+          <button type="button" class="btn-generate" id="s-btn-gen" style="font-size:1.3rem; padding:14px;">
+            <span>⚡ Descargar .mcaddon</span>
+          </button>
+        </div>
+        <div id="s-status" class="status-msg" role="alert"></div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+
+<!-- ════════════════════════════════════════ -->
+<footer class="site-footer">
+  <p>MC Mob Forge — Generador de Add-ons para Minecraft Bedrock Edition</p>
+  <p style="margin-top:6px;">
+    Usa <a href="https://stuk.github.io/jszip/" target="_blank" rel="noopener">JSZip</a>
+    para empaquetar directamente en tu navegador. Ningún archivo se sube a ningún servidor.
+  </p>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
